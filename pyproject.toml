@@ -1,0 +1,26 @@
+[project]
+name = "kindle-newsletters"
+version = "0.1.0"
+description = "Send Gmail-labeled newsletters to Kindle as EPUB files."
+requires-python = ">=3.11"
+dependencies = [
+  "beautifulsoup4>=4.12.3",
+  "ebooklib>=0.18",
+  "lxml>=5.2.1",
+  "requests>=2.32.3",
+]
+
+[project.optional-dependencies]
+test = [
+  "pytest>=8.2.0",
+]
+
+[project.scripts]
+kindle-newsletters = "kindle_newsletters.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

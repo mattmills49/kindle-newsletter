@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+import os
+from datetime import datetime, timezone
+from email.message import EmailMessage
+from pathlib import Path
+from zipfile import ZipFile
+
+from kindle_newsletters.cli import (
+    Newsletter,
+    build_epub,
+    load_dotenv,
+    parse_since,
+    parse_newsletter,
+    sanitize_filename,
+)
+
+
+def test_parse_newsletter_prefers_html_and_source_display_name() -> None:
+    message = EmailMessage()
+    message["Subject"] = "A Good Issue"
+    message["From"] = "Daily Example <hello@example.com>"
+    message["Date"] = "Tue, 16 Jun 2026 09:00:00 -0400"
+    message["Message-ID"] = "<issue-1@example.com>"
+    message.set_content("Plain body")
+    message.add_alternative("<html><body><h2>Hello</h2></body></html>", subtype="html")
+
+    newsletter = parse_newsletter(message)
+
+    assert newsletter.message_id == "<issue-1@example.com>"
+    assert newsletter.subject == "A Good Issue"
+    assert newsletter.source == "Daily Example"
+    assert newsletter.sent_at.strftime("%A") == "Tuesday"
+    assert "<h2>Hello</h2>" in newsletter.html
+
+
+def test_sanitize_filename_removes_forbidden_characters() -> None:
+    assert sanitize_filename('A/B: "Issue"? - Source - Friday') == (
+        "A-B- -Issue-- - Source - Friday"
+    )
+
+
+def test_parse_since_accepts_github_timestamp() -> None:
+    since = parse_since("2026-06-17T09:17:03Z")
+
+    assert since == datetime(2026, 6, 17, 9, 17, 3, tzinfo=timezone.utc)
+
+
+def test_load_dotenv_parses_quoted_values(tmp_path: Path, monkeypatch) -> None:
+    env_path = tmp_path / ".env"
+    env_path.write_text(
+        'KINDLE_EMAIL="reader@example.com"\n'
+        'GMAIL_ADDRESS="you@gmail.com"\n',
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("KINDLE_EMAIL", raising=False)
+    monkeypatch.delenv("GMAIL_ADDRESS", raising=False)
+
+    load_dotenv(env_path)
+
+    assert os.environ["KINDLE_EMAIL"] == "reader@example.com"
+    assert os.environ["GMAIL_ADDRESS"] == "you@gmail.com"
+
+
+def test_build_epub_drops_links_and_creates_expected_name(tmp_path: Path) -> None:
+    newsletter = Newsletter(
+        message_id="<issue-2@example.com>",
+        subject="Market Notes",
+        source="Example News",
+        sent_at=datetime(2026, 6, 17, tzinfo=timezone.utc),
+        html='<html><body><p>Read <a href="https://example.com">this</a>.</p></body></html>',
+        images_by_cid={},
+    )
+
+    epub_path = build_epub(newsletter, tmp_path, include_remote_images=False)
+
+    assert epub_path.name == "Market Notes - Example News - Wednesday.epub"
+    assert epub_path.exists()
+    assert epub_path.stat().st_size > 0
+
+
+def test_build_epub_embeds_cid_images_and_removes_link_hrefs(tmp_path: Path) -> None:
+    newsletter = Newsletter(
+        message_id="<issue-3@example.com>",
+        subject="Graphic Notes",
+        source="Example News",
+        sent_at=datetime(2026, 6, 18, tzinfo=timezone.utc),
+        html=(
+            '<html><body><p><a href="https://example.com">Story link</a></p>'
+            '<img src="cid:logo-1" alt="Logo" /></body></html>'
+        ),
+        images_by_cid={
+            "logo-1": (
+                b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR",
+                "image/png",
+            )
+        },
+    )
+
+    epub_path = build_epub(newsletter, tmp_path, include_remote_images=False)
+
+    with ZipFile(epub_path) as archive:
+        names = archive.namelist()
+        chapter = archive.read("EPUB/chapter.xhtml").decode("utf-8")
+
+    assert "EPUB/images/image-1.png" in names
+    assert "https://example.com" not in chapter
+    assert "Story link" in chapter
