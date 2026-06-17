@@ -7,6 +7,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from kindle_newsletters.cli import (
+    DEFAULT_LABEL,
     Newsletter,
     build_epub,
     load_dotenv,
@@ -44,6 +45,10 @@ def test_parse_since_accepts_github_timestamp() -> None:
     since = parse_since("2026-06-17T09:17:03Z")
 
     assert since == datetime(2026, 6, 17, 9, 17, 3, tzinfo=timezone.utc)
+
+
+def test_default_label_matches_nested_gmail_label() -> None:
+    assert DEFAULT_LABEL == "Blogs/Kindle"
 
 
 def test_load_dotenv_parses_quoted_values(tmp_path: Path, monkeypatch) -> None:

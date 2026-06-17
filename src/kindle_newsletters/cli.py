@@ -27,7 +27,7 @@ from ebooklib import epub
 GMAIL_IMAP_HOST = "imap.gmail.com"
 GMAIL_SMTP_HOST = "smtp.gmail.com"
 GMAIL_SMTP_PORT = 587
-DEFAULT_LABEL = "kindle"
+DEFAULT_LABEL = "Blogs/Kindle"
 DEFAULT_LOOKBACK_DAYS = 3
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
@@ -152,7 +152,8 @@ def fetch_labeled_newsletters(config: Config) -> list[Newsletter]:
     )
     print(f"Scanning Gmail label {config.label!r} since {since.isoformat()}.")
 
-    with contextlib.closing(imaplib.IMAP4_SSL(GMAIL_IMAP_HOST)) as client:
+    client = imaplib.IMAP4_SSL(GMAIL_IMAP_HOST)
+    try:
         client.login(config.gmail_address, config.gmail_app_password)
         status, _ = client.select(f'"{config.label}"', readonly=True)
         if status != "OK":
@@ -180,6 +181,10 @@ def fetch_labeled_newsletters(config: Config) -> list[Newsletter]:
                 continue
             newsletters.append(newsletter)
         client.logout()
+    except Exception:
+        with contextlib.suppress(Exception):
+            client.logout()
+        raise
     newsletters.sort(key=lambda item: item.sent_at)
     return newsletters
 

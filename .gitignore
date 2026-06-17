@@ -1,6 +1,7 @@
 .venv/
 .uv-cache/
 .env
+.DS_Store
 .state/
 out/
 __pycache__/
