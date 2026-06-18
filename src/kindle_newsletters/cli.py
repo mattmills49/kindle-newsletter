@@ -363,6 +363,7 @@ def prepare_html(html: str) -> BeautifulSoup:
     body = soup.body or soup
     for tag in body(["script", "style", "form", "iframe", "object", "embed", "input"]):
         tag.decompose()
+    normalize_blockquotes(body)
     for anchor in body.find_all("a"):
         anchor.unwrap()
     for tag in body.find_all(True):
@@ -373,6 +374,38 @@ def prepare_html(html: str) -> BeautifulSoup:
                 allowed_attrs["alt"] = tag["alt"]
         tag.attrs = allowed_attrs
     return BeautifulSoup(str(body), "lxml")
+
+
+def normalize_blockquotes(body: BeautifulSoup) -> None:
+    for tag in body.find_all(True):
+        if tag.name == "blockquote":
+            continue
+        if tag.name not in {"div", "p", "section", "article"}:
+            continue
+        if has_blockquote_signal(tag):
+            tag.name = "blockquote"
+
+
+def has_blockquote_signal(tag) -> bool:
+    class_names = " ".join(tag.get("class", []))
+    marker = " ".join(
+        [
+            class_names,
+            tag.get("id", ""),
+            tag.get("name", ""),
+            tag.get("type", ""),
+        ]
+    ).lower()
+    quote_marker_pattern = (
+        r"(^|[-_\s])(blockquote|pullquote|quote|quoted|citation|cite)([-_\s]|$)"
+    )
+    if re.search(quote_marker_pattern, marker):
+        return True
+
+    style = tag.get("style", "").lower()
+    if "border-left" in style:
+        return True
+    return "mso-border-left-alt" in style
 
 
 def embed_images(
@@ -512,6 +545,12 @@ h1 {
   color: #555;
   font-size: 0.85em;
   margin-bottom: 1.5em;
+}
+blockquote {
+  border-left: 0.2em solid #777;
+  color: #333;
+  margin: 1em 0 1em 1em;
+  padding: 0.1em 0 0.1em 0.8em;
 }
 img {
   display: block;

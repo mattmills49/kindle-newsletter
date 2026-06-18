@@ -111,3 +111,31 @@ def test_build_epub_embeds_cid_images_and_removes_link_hrefs(tmp_path: Path) -> 
     assert "EPUB/images/image-1.png" in names
     assert "https://example.com" not in chapter
     assert "Story link" in chapter
+
+
+def test_build_epub_preserves_and_styles_blockquotes(tmp_path: Path) -> None:
+    newsletter = Newsletter(
+        message_id="<issue-4@example.com>",
+        subject="Essay Notes",
+        source="Example News",
+        sent_at=datetime(2026, 6, 19, tzinfo=timezone.utc),
+        html=(
+            "<html><body>"
+            "<blockquote><p>A native quote.</p></blockquote>"
+            '<div style="border-left: 3px solid #ccc; padding-left: 12px;">'
+            "<p>A styled newsletter quote.</p>"
+            "</div>"
+            "</body></html>"
+        ),
+        images_by_cid={},
+    )
+
+    epub_path = build_epub(newsletter, tmp_path, include_remote_images=False)
+
+    with ZipFile(epub_path) as archive:
+        chapter = archive.read("EPUB/chapter.xhtml").decode("utf-8")
+        css = archive.read("EPUB/style/newsletter.css").decode("utf-8")
+
+    assert "<blockquote><p>A native quote.</p></blockquote>" in chapter
+    assert "<blockquote><p>A styled newsletter quote.</p></blockquote>" in chapter
+    assert "border-left: 0.2em solid #777;" in css
