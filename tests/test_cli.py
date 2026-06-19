@@ -139,3 +139,32 @@ def test_build_epub_preserves_and_styles_blockquotes(tmp_path: Path) -> None:
     assert "<blockquote><p>A native quote.</p></blockquote>" in chapter
     assert "<blockquote><p>A styled newsletter quote.</p></blockquote>" in chapter
     assert "border-left: 0.2em solid #777;" in css
+
+
+def test_build_epub_constrains_quotes_inside_email_layout_tables(
+    tmp_path: Path,
+) -> None:
+    newsletter = Newsletter(
+        message_id="<issue-5@example.com>",
+        subject="Synthetic IPO Pops",
+        source="Example News",
+        sent_at=datetime(2026, 6, 19, tzinfo=timezone.utc),
+        html=(
+            '<html style="width: 100%"><body style="width: 100%">'
+            '<table width="550" style="max-width: 550px; width: 100%">'
+            "<tr><td><blockquote><p>A quoted passage.</p></blockquote></td></tr>"
+            "</table></body></html>"
+        ),
+        images_by_cid={},
+    )
+
+    epub_path = build_epub(newsletter, tmp_path, include_remote_images=False)
+
+    with ZipFile(epub_path) as archive:
+        chapter = archive.read("EPUB/chapter.xhtml").decode("utf-8")
+        css = archive.read("EPUB/style/newsletter.css").decode("utf-8")
+
+    assert '<table><tr><td><blockquote>' in chapter
+    assert "table-layout: fixed;" in css
+    assert "margin: 1em 0;" in css
+    assert "word-wrap: break-word;" in css

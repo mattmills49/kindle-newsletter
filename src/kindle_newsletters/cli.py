@@ -536,6 +536,9 @@ body {
   color: #111;
   font-family: serif;
   line-height: 1.45;
+  margin: 0;
+  padding: 0;
+  width: 100%;
 }
 h1 {
   font-size: 1.4em;
@@ -548,11 +551,28 @@ h1 {
 }
 blockquote {
   border-left: 0.2em solid #777;
+  box-sizing: border-box;
   color: #333;
-  margin: 1em 0 1em 1em;
+  margin: 1em 0;
+  max-width: 100%;
   padding: 0.1em 0 0.1em 0.8em;
+  word-wrap: break-word;
+}
+table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+}
+td,
+th,
+div,
+p,
+li {
+  max-width: 100%;
+  word-wrap: break-word;
 }
 img {
+  box-sizing: border-box;
   display: block;
   height: auto;
   margin: 1em auto;
