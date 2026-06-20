@@ -360,7 +360,7 @@ def build_epub(
 
 def prepare_html(html: str) -> BeautifulSoup:
     soup = BeautifulSoup(html, "lxml")
-    body = soup.body or soup
+    body = substack_article_body(soup) or soup.body or soup
     for tag in body(["script", "style", "form", "iframe", "object", "embed", "input"]):
         tag.decompose()
     normalize_blockquotes(body)
@@ -374,6 +374,26 @@ def prepare_html(html: str) -> BeautifulSoup:
                 allowed_attrs["alt"] = tag["alt"]
         tag.attrs = allowed_attrs
     return BeautifulSoup(str(body), "lxml")
+
+
+def substack_article_body(soup: BeautifulSoup):
+    article = soup.select_one(".body.markup")
+    if article is None:
+        return None
+
+    for widget in article.select(
+        ".subscribe-widget, .subscription-widget, .post-ufi, .button-wrapper"
+    ):
+        widget.decompose()
+
+    for table in article.find_all("table"):
+        if table.get_text(strip=True):
+            continue
+        images = table.find_all("img")
+        if len(images) == 1:
+            table.replace_with(images[0])
+
+    return article
 
 
 def normalize_blockquotes(body: BeautifulSoup) -> None:

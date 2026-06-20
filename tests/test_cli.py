@@ -13,6 +13,7 @@ from kindle_newsletters.cli import (
     load_dotenv,
     parse_since,
     parse_newsletter,
+    prepare_html,
     sanitize_filename,
 )
 
@@ -82,6 +83,35 @@ def test_build_epub_drops_links_and_creates_expected_name(tmp_path: Path) -> Non
     assert epub_path.name == "Market Notes - Example News - Wednesday.epub"
     assert epub_path.exists()
     assert epub_path.stat().st_size > 0
+
+
+def test_prepare_html_extracts_native_substack_article_content() -> None:
+    html = (
+        "<html><body>"
+        '<table class="email-body-container"><tr><td>'
+        "<p>Email header outside the article.</p>"
+        '<div class="body markup">'
+        "<p>First article paragraph.</p>"
+        '<div class="subscribe-widget">Subscribe prompt</div>'
+        '<figure><table class="image-wrapper"><tr><td>'
+        '<img src="https://example.com/chart.png" alt="Chart" />'
+        "</td></tr></table></figure>"
+        "<p>Second article paragraph.</p>"
+        "</div></td></tr></table>"
+        "<p>Email footer outside the article.</p>"
+        "</body></html>"
+    )
+
+    soup = prepare_html(html)
+    rendered = str(soup)
+
+    assert "First article paragraph." in rendered
+    assert "Second article paragraph." in rendered
+    assert "Email header outside the article." not in rendered
+    assert "Email footer outside the article." not in rendered
+    assert "Subscribe prompt" not in rendered
+    assert not soup.find_all("table")
+    assert soup.find("img", src="https://example.com/chart.png") is not None
 
 
 def test_build_epub_embeds_cid_images_and_removes_link_hrefs(tmp_path: Path) -> None:
